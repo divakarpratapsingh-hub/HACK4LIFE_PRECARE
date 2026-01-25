@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚑 PRECARE | Login</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* --- APP STYLE THEME --- */
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            /* The "Greenish" Medical Gradient */
+            background: linear-gradient(135deg, #004d40 0%, #00695c 50%, #051410 100%);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            overflow: hidden;
+        }
+
+        /* LOGO AREA */
+        .logo-section {
+            text-align: center;
+            margin-bottom: 30px;
+            animation: fadeInDown 0.8s ease;
+        }
+        .logo-icon {
+            font-size: 60px;
+            text-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .app-name {
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            margin-top: 10px;
+            text-transform: uppercase;
+        }
+        .tagline {
+            font-size: 12px;
+            opacity: 0.8;
+            font-style: italic;
+        }
+
+        /* LOGIN CARD */
+        .login-card {
+            background: rgba(255, 255, 255, 0.1); /* Glass effect */
+            backdrop-filter: blur(10px);
+            padding: 40px 30px;
+            border-radius: 20px;
+            width: 85%;
+            max-width: 350px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);
+            position: relative;
+        }
+
+        /* ROLE SELECTOR (Like the image menu) */
+        .role-selector {
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        select {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            outline: none;
+            font-size: 16px;
+            font-weight: bold;
+            color: #004d40;
+            background: white;
+            cursor: pointer;
+            appearance: none; /* Remove default arrow */
+            text-align: center;
+        }
+
+        /* INPUT FIELDS */
+        .input-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 0;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid rgba(255,255,255,0.5);
+            color: white;
+            font-size: 16px;
+            outline: none;
+            transition: 0.3s;
+            box-sizing: border-box; /* Fix padding issue */
+        }
+
+        input::placeholder { color: rgba(255,255,255,0.6); }
+        
+        input:focus {
+            border-bottom-color: #00e676; /* Bright Green Focus */
+        }
+
+        /* BUTTON */
+        button {
+            width: 100%;
+            padding: 15px;
+            background: white;
+            color: #004d40;
+            border: none;
+            border-radius: 30px; /* Pill Shape */
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            background: #e0f2f1;
+        }
+
+        button:active { transform: scale(0.98); }
+
+        /* LINKS */
+        .links {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 13px;
+        }
+        .links a {
+            color: rgba(255,255,255,0.8);
+            text-decoration: none;
+            margin: 0 10px;
+        }
+        .links a:hover { color: white; text-decoration: underline; }
+
+        /* FOOTER NAV (Like image) */
+        .bottom-nav {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: white;
+            border-top-left-radius: 25px;
+            border-top-right-radius: 25px;
+            padding: 15px 0;
+            display: flex;
+            justify-content: space-around;
+            color: #004d40;
+        }
+        
+        .nav-item {
+            text-align: center;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            opacity: 0.7;
+        }
+        .nav-item i { font-size: 18px; margin-bottom: 4px; display: block; }
+        .nav-item:hover { opacity: 1; color: #00695c; }
+
+        /* Error Message */
+        #errorMsg {
+            color: #ff5252;
+            font-size: 13px;
+            text-align: center;
+            margin-top: 10px;
+            display: none;
+            background: rgba(0,0,0,0.2);
+            padding: 5px;
+            border-radius: 4px;
+        }
+
+        /* Keyframes */
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="logo-section">
+        <div class="logo-icon">🚑</div>
+        <div class="app-name">PRECARE</div>
+        <div class="tagline">Rapid Emergency Response</div>
+    </div>
+
+    <div class="login-card">
+        
+        <div class="role-selector">
+            <select id="roleSelect">
+                <option value="" disabled selected>Select Login Type ▼</option>
+                <option value="hospital">🏥 Hospital Login</option>
+                <option value="driver">🚑 Driver Login</option>
+                <option value="operator">🚨 Operator Login</option>
+            </select>
+        </div>
+
+        <div class="input-group">
+            <input type="text" id="userid" placeholder="User ID">
+        </div>
+
+        <div class="input-group">
+            <input type="password" id="password" placeholder="Password">
+        </div>
+
+        <button id="loginBtn">LOGIN</button>
+
+        <p id="errorMsg">Invalid Credentials</p>
+
+        <div class="links">
+            <a href="#">Forgot Password?</a>
+            <a href="#">Help & Support</a>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item">
+            <i class="fas fa-info-circle"></i>
+            About
+        </div>
+        <div class="nav-item">
+            <i class="fas fa-globe"></i>
+            Website
+        </div>
+        <div class="nav-item">
+            <i class="fas fa-phone-alt"></i>
+            Contact
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, ref, get, child } from './firebase-config.js';
+
+        // Auto-select ID based on dropdown (Optional User Experience Helper)
+        document.getElementById('roleSelect').addEventListener('change', (e) => {
+            const role = e.target.value;
+            const uidField = document.getElementById('userid');
+            
+            // Just a helper for the demo to pre-fill IDs
+            if(role === 'hospital') uidField.placeholder = "Enter Hospital ID (e.g. h1)";
+            if(role === 'driver') uidField.placeholder = "Enter Driver ID (e.g. d1)";
+            if(role === 'operator') uidField.placeholder = "Enter Operator ID (e.g. op1)";
+        });
+
+        document.getElementById('loginBtn').onclick = async () => {
+            const uid = document.getElementById('userid').value.trim();
+            const pass = document.getElementById('password').value.trim();
+            const roleFilter = document.getElementById('roleSelect').value;
+            const errorMsg = document.getElementById('errorMsg');
+
+            if(!uid || !pass) {
+                showError("Please enter User ID and Password");
+                return;
+            }
+
+            // Visual Loading State
+            document.getElementById('loginBtn').innerText = "VERIFYING...";
+            
+            try {
+                // Check Database
+                const snapshot = await get(child(ref(db), `users/${uid}`));
+                
+                if (snapshot.exists()) {
+                    const userData = snapshot.val();
+                    
+                    if (userData.pass === pass) {
+                        
+                        // Optional: Enforce Role Match 
+                        // (If user selected 'Driver' but logged in as 'Hospital', we can block or warn)
+                        if(roleFilter && userData.role !== roleFilter) {
+                            throw new Error(`This ID is not a ${roleFilter} account.`);
+                        }
+
+                        // SUCCESS
+                        localStorage.setItem('currentUser', uid);
+                        localStorage.setItem('userName', userData.name);
+                        
+                        // Redirect
+                        if (userData.role === 'hospital') window.location.href = 'hospital.html';
+                        else if (userData.role === 'driver') window.location.href = 'driver.html';
+                        else if (userData.role === 'operator') window.location.href = 'operator.html';
+
+                    } else {
+                        throw new Error("Incorrect Password");
+                    }
+                } else {
+                    throw new Error("User ID not found");
+                }
+            } catch (error) {
+                showError(error.message);
+                document.getElementById('loginBtn').innerText = "LOGIN";
+            }
+        };
+
+        function showError(msg) {
+            const el = document.getElementById('errorMsg');
+            el.innerText = "⚠️ " + msg;
+            el.style.display = "block";
+            // Shake effect
+            const card = document.querySelector('.login-card');
+            card.style.transform = "translateX(5px)";
+            setTimeout(() => card.style.transform = "translateX(-5px)", 100);
+            setTimeout(() => card.style.transform = "translateX(0)", 200);
+        }
+    </script>
+</body>
+</html>

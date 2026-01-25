@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚑 112 Command Center | PRECARE</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        /* --- COMMAND CENTER THEME --- */
+        :root {
+            --bg-color: #051410;       /* Deep Green Background */
+            --panel-bg: #0f2922;       /* Panel Background */
+            --input-bg: #051410;       /* Input Fields */
+            --text-main: #e0f2f1;      /* White-ish Text */
+            --text-muted: #80cbc4;     /* Muted Teal */
+            --accent-green: #00e676;   /* Matrix Green */
+            --accent-red: #ff5252;     /* Emergency Red */
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden; 
+        }
+
+        .main-container {
+            width: 95%;
+            height: 90vh;
+            max-width: 1200px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* HEADER */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--panel-bg);
+            padding: 15px 25px;
+            border-radius: 12px;
+            border-bottom: 2px solid var(--accent-green);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+        }
+
+        .header-title h1 { margin: 0; font-size: 22px; letter-spacing: 1px; color: var(--text-main); }
+        .header-title span { font-size: 12px; color: var(--accent-red); font-weight: bold; text-transform: uppercase; animation: blink 2s infinite; }
+
+        .logout-btn {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--text-muted);
+            color: var(--text-muted);
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .logout-btn:hover { background: var(--accent-red); color: white; border-color: var(--accent-red); }
+
+        /* GRID LAYOUT */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            flex: 1; 
+        }
+
+        /* LEFT PANEL: INCIDENT FORM */
+        .form-panel {
+            background: var(--panel-bg);
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid #1a4238;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .panel-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        input, select {
+            width: 100%;
+            background: var(--input-bg);
+            border: 1px solid #2e5c50;
+            color: var(--accent-green);
+            padding: 12px;
+            border-radius: 6px;
+            font-family: monospace; 
+            font-size: 14px;
+            outline: none;
+            box-sizing: border-box;
+            transition: 0.3s;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--accent-green);
+            box-shadow: 0 0 10px rgba(0, 230, 118, 0.2);
+        }
+
+        /* COORDINATES ROW WITH BUTTON */
+        .coords-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        #setMarkerBtn {
+            background: #2e5c50;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        #setMarkerBtn:hover { background: var(--accent-green); color: black; }
+
+        /* BROADCAST BUTTON */
+        #dispatchBtn {
+            margin-top: auto; 
+            background: linear-gradient(135deg, #d32f2f, #b71c1c);
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 16px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(211, 47, 47, 0.4);
+            transition: transform 0.1s;
+        }
+        
+        #dispatchBtn:hover { filter: brightness(1.1); }
+        #dispatchBtn:active { transform: scale(0.98); }
+
+        /* RIGHT PANEL: MAP */
+        .map-panel {
+            background: #000;
+            border-radius: 12px;
+            border: 2px solid #2e5c50;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #map { height: 100%; width: 100%; }
+
+        @keyframes blink { 50% { opacity: 0.5; } }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <div class="header">
+            <div class="header-title">
+                <h1>112 EMERGENCY DISPATCH</h1>
+                <span>● Live Operations Active</span>
+            </div>
+            <button class="logout-btn" onclick="logout()">LOGOUT</button>
+        </div>
+
+        <div class="content-grid">
+            
+            <div class="form-panel">
+                <h3 style="margin:0 0 15px 0; color:white; border-bottom:1px solid #2e5c50; padding-bottom:10px;">
+                    📝 Incident Report
+                </h3>
+
+                <div>
+                    <label class="panel-label">Patient Name / ID</label>
+                    <input type="text" id="pName" placeholder="e.g. John Doe / UNKNOWN">
+                </div>
+
+                <div>
+                    <label class="panel-label">Severity Code</label>
+                    <select id="pSeverity">
+                        <option value="CRITICAL">🔴 CODE RED: Critical / Trauma</option>
+                        <option value="MODERATE">🟠 CODE ORANGE: Fracture / Urgent</option>
+                        <option value="LOW">🟢 CODE GREEN: Minor / Transport</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="panel-label">GPS Target (Type or Click Map)</label>
+                    <div class="coords-row">
+                        <input type="number" id="pLat" placeholder="Lat" step="any">
+                        <input type="number" id="pLng" placeholder="Lng" step="any">
+                        <button id="setMarkerBtn" title="Move marker to these coordinates">📍 SET</button>
+                    </div>
+                </div>
+
+                <div style="font-size:12px; color:#666; font-style:italic; margin-top:5px;">
+                    ℹ️ You can paste coordinates and click "SET", or just click the map.
+                </div>
+
+                <button id="dispatchBtn">
+                    📡 BROADCAST ALERT
+                </button>
+            </div>
+
+            <div class="map-panel">
+                <div id="map"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module">
+        import { db, ref, push } from './firebase-config.js';
+
+        // 1. SECURITY CHECK
+        const role = localStorage.getItem('currentUser');
+        if (role !== 'op1') {
+            window.location.href = 'index.html';
+        }
+
+        window.logout = function() {
+            localStorage.clear();
+            window.location.href = 'index.html';
+        }
+
+        // 2. INITIALIZE MAP (Dark Mode)
+        const map = L.map('map').setView([28.6139, 77.2090], 12);
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap & CartoDB',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        let tempMarker;
+
+        // Function to place marker (Reused for Click and Manual Entry)
+        function setMarker(lat, lng) {
+            if (tempMarker) map.removeLayer(tempMarker);
+            
+            const redIcon = L.icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/markers-default/red_2x.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41]
+            });
+
+            tempMarker = L.marker([lat, lng], {icon: redIcon}).addTo(map)
+                .bindPopup("<b>TARGET LOCKED</b><br>Ready for Broadcast").openPopup();
+
+            // Pan map to new location
+            map.panTo([lat, lng]);
+
+            // Fill inputs if this came from a map click
+            document.getElementById('pLat').value = lat;
+            document.getElementById('pLng').value = lng;
+        }
+
+        // 3. MAP CLICK HANDLER
+        map.on('click', function(e) {
+            const lat = e.latlng.lat.toFixed(5);
+            const lng = e.latlng.lng.toFixed(5);
+            setMarker(lat, lng);
+        });
+
+        // 4. MANUAL "SET" BUTTON HANDLER (NEW FEATURE)
+        document.getElementById('setMarkerBtn').addEventListener('click', () => {
+            const lat = parseFloat(document.getElementById('pLat').value);
+            const lng = parseFloat(document.getElementById('pLng').value);
+
+            if (isNaN(lat) || isNaN(lng)) {
+                alert("Please enter valid coordinates first!");
+                return;
+            }
+            setMarker(lat, lng);
+        });
+
+        // 5. DISPATCH LOGIC
+        document.getElementById('dispatchBtn').addEventListener('click', () => {
+            const btn = document.getElementById('dispatchBtn');
+            const name = document.getElementById('pName').value;
+            const severity = document.getElementById('pSeverity').value;
+            const lat = parseFloat(document.getElementById('pLat').value);
+            const lng = parseFloat(document.getElementById('pLng').value);
+
+            if (!name || isNaN(lat)) {
+                alert("⚠️ PROTOCOL ERROR: Please enter patient name and set a location.");
+                return;
+            }
+
+            // Visual Feedback
+            const originalText = btn.innerText;
+            btn.innerText = "📡 TRANSMITTING...";
+            btn.style.background = "#444";
+
+            push(ref(db, 'emergencies'), {
+                name: name,
+                severity: severity,
+                lat: lat,
+                lng: lng,
+                status: 'pending',
+                timestamp: Date.now()
+            })
+            .then(() => {
+                alert("✅ ALERT BROADCAST SUCCESSFUL");
+                document.getElementById('pName').value = "";
+                document.getElementById('pLat').value = "";
+                document.getElementById('pLng').value = "";
+                if (tempMarker) map.removeLayer(tempMarker);
+                
+                btn.innerText = originalText;
+                btn.style.background = "linear-gradient(135deg, #d32f2f, #b71c1c)";
+            })
+            .catch((error) => {
+                alert("❌ TRANSMISSION FAILED: " + error.message);
+                btn.innerText = originalText;
+                btn.style.background = "linear-gradient(135deg, #d32f2f, #b71c1c)";
+            });
+        });
+    </script>
+</body>
+</html>

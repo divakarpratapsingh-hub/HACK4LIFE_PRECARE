@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <button onclick="createUsers()">CLICK TO CREATE DEFAULT USERS</button>
+    <script type="module">
+        import { db, ref, update } from './firebase-config.js';
+
+        window.createUsers = function() {
+            const updates = {};
+            
+            // 1. HOSPITAL USERS
+            updates['users/h1'] = { pass: "1234", role: "hospital", name: "City General (Delhi)" };
+            updates['users/h2'] = { pass: "1234", role: "hospital", name: "Max Super Speciality" };
+            updates['users/h3'] = { pass: "1234", role: "hospital", name: "Fortis Escorts" };
+
+            // 2. DRIVER USERS
+            updates['users/d1'] = { pass: "1234", role: "driver", name: "Ramesh (Driver 1)" };
+            updates['users/d2'] = { pass: "1234", role: "driver", name: "Suresh (Driver 2)" };
+
+            // 3. OPERATOR USER
+            updates['users/op1'] = { pass: "admin", role: "operator", name: "Control Room" };
+
+            update(ref(db), updates)
+                .then(() => alert("✅ Users Created! Login IDs: h1, h2, d1, op1"))
+                .catch(e => alert(e.message));
+        }
+    </script>
+</body>
+</html>

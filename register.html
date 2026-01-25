@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>⚡ Super Admin | Add Hospital</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .card {
+            background: #1e1e1e;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            width: 400px;
+            border: 1px solid #333;
+        }
+        h2 { text-align: center; color: #4CAF50; margin-top: 0; }
+        label { display: block; margin-top: 15px; color: #aaa; font-size: 14px; }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-top: 5px;
+            background: #2c2c2c;
+            border: 1px solid #444;
+            color: white;
+            border-radius: 6px;
+            box-sizing: border-box; 
+        }
+        
+        button {
+            width: 100%;
+            margin-top: 25px;
+            padding: 15px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover { background: #45a049; }
+
+        .note {
+            font-size: 12px;
+            color: #666;
+            margin-top: 20px;
+            text-align: center;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>🏥 Register New Hospital</h2>
+        
+        <label>New Login ID (Unique)</label>
+        <input type="text" id="hid" placeholder="e.g., h5">
+
+        <label>Hospital Name</label>
+        <input type="text" id="hname" placeholder="e.g., Global Health City">
+
+        <label>Set Password</label>
+        <input type="text" id="hpass" value="1234">
+
+        <div style="display:flex; gap:10px;">
+            <div style="flex:1;">
+                <label>Latitude</label>
+                <input type="number" id="hlat" step="any" placeholder="28.XXX">
+            </div>
+            <div style="flex:1;">
+                <label>Longitude</label>
+                <input type="number" id="hlng" step="any" placeholder="77.XXX">
+            </div>
+        </div>
+
+        <button onclick="registerHospital()">CREATE & LAUNCH DASHBOARD</button>
+        <p id="status" style="text-align: center; margin-top: 15px;"></p>
+
+        <div class="note">
+            ℹ️ <b>Action:</b> Clicking above will create the user and immediately log you into their new dashboard.
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, ref, update } from './firebase-config.js';
+
+        window.registerHospital = function() {
+            const id = document.getElementById('hid').value.trim();
+            const name = document.getElementById('hname').value.trim();
+            const pass = document.getElementById('hpass').value.trim();
+            const lat = parseFloat(document.getElementById('hlat').value);
+            const lng = parseFloat(document.getElementById('hlng').value);
+            const status = document.getElementById('status');
+
+            if (!id || !name || !pass || isNaN(lat) || isNaN(lng)) {
+                status.innerText = "❌ Please fill all fields correctly.";
+                status.style.color = "#ff4b2b";
+                return;
+            }
+
+            status.innerText = "Creating Account...";
+            
+            const updates = {};
+
+            // 1. Create Login Credentials
+            updates['users/' + id] = {
+                name: name,
+                pass: pass,
+                role: 'hospital'
+            };
+
+            // 2. Initialize Dashboard Data (So it's not empty)
+            updates['hospitals/' + id] = {
+                name: name,
+                lat: lat,
+                lng: lng,
+                icu: 0,
+                vents: 0,
+                ward: 0,
+                gate: "Main Gate",
+                lastUpdate: Date.now()
+            };
+
+            update(ref(db), updates)
+                .then(() => {
+                    // --- THE NEW LOGIC STARTS HERE ---
+                    
+                    // A. Auto-Login (Save credentials to browser)
+                    localStorage.setItem('currentUser', id);
+                    localStorage.setItem('userName', name);
+
+                    status.innerText = "✅ Success! Redirecting...";
+                    status.style.color = "#4CAF50";
+
+                    // B. Redirect immediately to the dashboard
+                    setTimeout(() => {
+                        window.location.href = 'hospital.html';
+                    }, 1000); // 1-second delay so you can see the success message
+                })
+                .catch((error) => {
+                    status.innerText = "Error: " + error.message;
+                    status.style.color = "red";
+                });
+        }
+    </script>
+</body>
+</html>

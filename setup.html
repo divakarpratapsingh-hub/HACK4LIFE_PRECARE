@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Repair Database</title>
+    <style>body { font-family: sans-serif; padding: 50px; background: #222; color: white; text-align: center; }</style>
+</head>
+<body>
+    <h1>🛠️ Database Repair Tool</h1>
+    <p>Click the button below to force-create the login IDs.</p>
+    <button onclick="repairDB()" style="padding: 20px; font-size: 20px; background: #4CAF50; color: white; border: none; cursor: pointer;">
+        CREATE USERS (h1, d1, op1)
+    </button>
+    <div id="status" style="margin-top: 20px; font-weight: bold;"></div>
+
+    <script type="module">
+        import { db, ref, update } from './firebase-config.js';
+
+        window.repairDB = function() {
+            const updates = {};
+
+            // HOSPITAL
+            updates['users/h1'] = { name: "City General", pass: "1234", role: "hospital" };
+            updates['users/h2'] = { name: "Max Hospital", pass: "1234", role: "hospital" };
+
+            // DRIVER
+            updates['users/d1'] = { name: "Ramesh (Driver)", pass: "1234", role: "driver" };
+
+            // OPERATOR
+            updates['users/op1'] = { name: "Control Room", pass: "admin", role: "operator" };
+
+            update(ref(db), updates)
+                .then(() => {
+                    document.getElementById('status').innerText = "✅ SUCCESS! Users Created.";
+                    document.getElementById('status').style.color = "#4CAF50";
+                    alert("Fixed! You can now login with 'h1' and password '1234'");
+                })
+                .catch((error) => {
+                    document.getElementById('status').innerText = "❌ ERROR: " + error.message;
+                    document.getElementById('status').style.color = "red";
+                    console.error(error);
+                });
+        }
+    </script>
+</body>
+</html>

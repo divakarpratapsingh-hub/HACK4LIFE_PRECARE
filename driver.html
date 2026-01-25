@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>🚑 PRECARE | Driver Dashboard</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+
+    <style>
+        /* --- GREEN & WHITE MEDICAL THEME --- */
+        body {
+            margin: 0; padding: 20px; font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #00695c 0%, #004d40 100%);
+            min-height: 100vh; color: #333; display: flex; justify-content: center;
+        }
+
+        .container {
+            background: #ffffff; width: 100%; max-width: 1000px; padding: 25px;
+            border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); position: relative;
+        }
+
+        .header-row {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 2px solid #e0f2f1; padding-bottom: 15px; margin-bottom: 20px;
+        }
+
+        h1 { margin: 0; font-size: 24px; color: #00695c; }
+        
+        .logout-btn { 
+            background: #f1f8e9; color: #33691e; border: 1px solid #c5e1a5; 
+            padding: 8px 15px; cursor: pointer; border-radius: 6px; font-weight: bold;
+        }
+        .logout-btn:hover { background: #dcedc8; }
+
+        #map { 
+            height: 60vh; width: 100%; border-radius: 12px; 
+            border: 2px solid #b2dfdb; z-index: 1; 
+        }
+        
+        /* POPUP ALERT */
+        #emergencyPopup {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: #ffffff; color: #d32f2f; padding: 25px; border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4); display: none; z-index: 9999;
+            width: 320px; text-align: center; border: 3px solid #d32f2f;
+            animation: pulse-alert 1s infinite;
+        }
+
+        @keyframes pulse-alert {
+            0% { box-shadow: 0 0 0 0 rgba(211, 47, 47, 0.4); }
+            70% { box-shadow: 0 0 0 20px rgba(211, 47, 47, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(211, 47, 47, 0); }
+        }
+
+        #emergencyPopup h2 { margin: 0; font-size: 22px; }
+        #emergencyPopup h3 { font-weight: normal; color: #555; margin: 10px 0 20px 0; }
+
+        #acceptBtn {
+            background: #d32f2f; color: white; width: 100%; padding: 15px;
+            border: none; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer;
+        }
+        #acceptBtn:hover { background: #b71c1c; }
+
+        .status-text {
+            color: #00796b; font-weight: 600; margin: 10px 0;
+            background: #e0f2f1; padding: 10px; border-radius: 6px; display: inline-block;
+        }
+
+        #pickedUpBtn {
+            display: none; width: 100%; background: #00897b; color: white;
+            padding: 15px; font-size: 18px; border: none; border-radius: 8px;
+            cursor: pointer; margin-top: 20px; font-weight: bold;
+        }
+        #pickedUpBtn:hover { background: #00796b; }
+
+        .leaflet-routing-container { display: none; }
+        
+        /* Permanent Label Styles */
+        .leaflet-tooltip {
+            font-weight: bold;
+            font-size: 14px;
+            border: 2px solid #333;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    
+    <div id="emergencyPopup">
+        <h2>🚨 INCOMING REQUEST</h2>
+        <h3 id="popupDetails">Loading...</h3>
+        <button id="acceptBtn">ACCEPT RIDE</button>
+    </div>
+
+    <div class="container">
+        <div class="header-row">
+            <h1 id="driverHeader">🚑 Driver Dashboard</h1>
+            <button class="logout-btn" onclick="logout()">LOGOUT</button>
+        </div>
+        
+        <div id="statusUpdate" class="status-text">📡 Locating GPS...</div>
+        <div id="map"></div>
+        <button id="pickedUpBtn">🏥 CONFIRM PATIENT ONBOARD</button>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+    <script type="module">
+        import { db, ref, onChildAdded, onChildChanged, update, get, child } from './firebase-config.js';
+
+        const driverName = localStorage.getItem('userName');
+        if (!driverName) { window.location.href = 'index.html'; }
+        else { document.getElementById('driverHeader').innerText = `🚑 ${driverName}`; }
+        
+        window.logout = function() { localStorage.clear(); window.location.href = 'index.html'; }
+
+        let map, driverMarker;
+        // We now store TWO route controls
+        let routeToPatientControl = null;
+        let routeToHospitalControl = null;
+        
+        let driverLat, driverLng;
+        let currentEmergencyKey = null;
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(initMap, () => {
+                alert("GPS Error. Using Demo Location.");
+                initMap({ coords: { latitude: 28.61, longitude: 77.20 } });
+            });
+        }
+
+        function initMap(position) {
+            driverLat = position.coords.latitude;
+            driverLng = position.coords.longitude;
+            
+            document.getElementById('statusUpdate').innerText = "✅ Active. Waiting for dispatch...";
+
+            map = L.map('map').setView([driverLat, driverLng], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+
+            const driverIcon = L.icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/markers-default/blue_2x.png',
+                iconSize: [25, 41], iconAnchor: [12, 41]
+            });
+
+            driverMarker = L.marker([driverLat, driverLng], {icon: driverIcon}).addTo(map)
+                .bindPopup(`<b>${driverName}</b><br>Driver's Location`).openPopup();
+
+            startFirebaseListener();
+        }
+
+        function startFirebaseListener() {
+            const emergRef = ref(db, 'emergencies');
+
+            onChildAdded(emergRef, (snapshot) => {
+                const data = snapshot.val();
+                if (data.status === "pending" && !currentEmergencyKey) {
+                    showEmergencyPopup(snapshot.key, data);
+                }
+            });
+
+            onChildChanged(emergRef, (snapshot) => {
+                if (snapshot.val().status === 'accepted' && snapshot.val().driver !== driverName) {
+                    document.getElementById('emergencyPopup').style.display = 'none';
+                }
+            });
+        }
+
+        function showEmergencyPopup(key, data) {
+            const popup = document.getElementById('emergencyPopup');
+            popup.dataset.key = key; 
+            document.getElementById('popupDetails').innerText = `${data.severity} | ${data.name}`;
+            popup.style.display = 'block';
+
+            document.getElementById('acceptBtn').onclick = () => attemptToAccept(key, data);
+        }
+
+        async function attemptToAccept(key, data) {
+            const snapshot = await get(child(ref(db), `emergencies/${key}`));
+            
+            if (snapshot.exists() && snapshot.val().status !== 'accepted') {
+                document.getElementById('emergencyPopup').style.display = 'none';
+                currentEmergencyKey = key;
+                
+                update(ref(db, 'emergencies/' + key), { status: 'accepted', driver: driverName });
+
+                document.getElementById('statusUpdate').innerText = "🧠 AI RUNNING: Calculating Full Path...";
+                document.getElementById('statusUpdate').style.color = "#ef6c00"; 
+                document.getElementById('pickedUpBtn').style.display = 'block';
+
+                findBestHospitalAndRoute(data.lat, data.lng); 
+            } else {
+                alert("❌ Too late! Ride taken.");
+                document.getElementById('emergencyPopup').style.display = 'none';
+            }
+        }
+
+        async function findBestHospitalAndRoute(patientLat, patientLng) {
+            const dbRef = ref(db);
+            const snapshot = await get(child(dbRef, `hospitals`));
+
+            if (snapshot.exists()) {
+                const hospitals = snapshot.val();
+                let bestHospital = null;
+                let bestScore = Infinity;
+
+                const checks = Object.values(hospitals).map(async (h) => {
+                    const bedsAvailable = (h.beds > 0) || (h.icu > 0);
+                    if (bedsAvailable) {
+                        const distDeg = Math.sqrt(Math.pow(h.lat - patientLat, 2) + Math.pow(h.lng - patientLng, 2));
+                        const distKm = distDeg * 111; 
+
+                        try {
+                            const response = await fetch('http://127.0.0.1:5000/predict_eta', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ distance: distKm })
+                            });
+                            
+                            const mlData = await response.json();
+                            const predictedTime = mlData.eta_minutes;
+
+                            if (predictedTime < bestScore) {
+                                bestScore = predictedTime;
+                                bestHospital = h;
+                                bestHospital.eta = predictedTime;
+                            }
+                        } catch (e) {
+                            console.warn("AI Offline, using fallback");
+                            if (distKm < bestScore) { bestScore = distKm; bestHospital = h; bestHospital.eta = Math.round(distKm * 2); }
+                        }
+                    }
+                });
+
+                await Promise.all(checks);
+
+                if (bestHospital) {
+                    document.getElementById('statusUpdate').innerText = `🚑 MISSION: Patient -> ${bestHospital.name} (ETA: ${bestHospital.eta}m)`;
+                    document.getElementById('statusUpdate').style.color = "#2e7d32"; 
+                    
+                    drawSplitRoute(patientLat, patientLng, bestHospital);
+                }
+            }
+        }
+
+        function drawSplitRoute(patientLat, patientLng, hospital) {
+            // Remove old routes if any
+            if (routeToPatientControl) map.removeControl(routeToPatientControl);
+            if (routeToHospitalControl) map.removeControl(routeToHospitalControl);
+
+            // 1. ADD MARKERS WITH PERMANENT LABELS (Tooltips)
+            
+            // Patient Marker (Red)
+            L.marker([patientLat, patientLng], {
+                icon: L.icon({
+                    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/markers-default/red_2x.png',
+                    iconSize: [25, 41], iconAnchor: [12, 41]
+                })
+            }).addTo(map)
+              .bindTooltip("PATIENT (Pick Up)", {permanent: true, direction: 'top', className: 'leaflet-tooltip'}).openTooltip();
+
+            // Hospital Marker (Green)
+            L.marker([hospital.lat, hospital.lng], {
+                icon: L.icon({
+                    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/markers-default/green_2x.png',
+                    iconSize: [25, 41], iconAnchor: [12, 41]
+                })
+            }).addTo(map)
+              .bindTooltip(`HOSPITAL: ${hospital.name}`, {permanent: true, direction: 'top', className: 'leaflet-tooltip'}).openTooltip();
+
+
+            // 2. ROUTE 1: Driver -> Patient (BLUE LINE)
+            routeToPatientControl = L.Routing.control({
+                waypoints: [
+                    L.latLng(driverLat, driverLng),
+                    L.latLng(patientLat, patientLng)
+                ],
+                lineOptions: { styles: [{color: '#0277bd', opacity: 0.8, weight: 6}] }, // Blue
+                createMarker: function() { return null; }, // We already added custom markers
+                addWaypoints: false, draggableWaypoints: false, fitSelectedRoutes: false
+            }).addTo(map);
+
+            // 3. ROUTE 2: Patient -> Hospital (GREEN LINE)
+            routeToHospitalControl = L.Routing.control({
+                waypoints: [
+                    L.latLng(patientLat, patientLng),
+                    L.latLng(hospital.lat, hospital.lng)
+                ],
+                lineOptions: { styles: [{color: '#2e7d32', opacity: 0.8, weight: 6, dashArray: '10, 10'}] }, // Green Dashed
+                createMarker: function() { return null; },
+                addWaypoints: false, draggableWaypoints: false, fitSelectedRoutes: true
+            }).addTo(map);
+        }
+
+        document.getElementById('pickedUpBtn').onclick = () => {
+            document.getElementById('pickedUpBtn').style.display = 'none';
+            alert("Status Updated: En Route to Hospital!");
+        };
+    </script>
+</body>
+</html>
